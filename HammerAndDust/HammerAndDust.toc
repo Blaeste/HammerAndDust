@@ -1,0 +1,28 @@
+## Interface: 16001, 120105, 120107
+## Title: Hammer & Dust
+## Notes: Fast full auction house scan, price history graphs and trends, disenchant value in tooltips.
+## Notes-frFR: Scan complet et rapide de l'hôtel des ventes, historique des prix en courbes, tendances et valeur de désenchantement.
+## Version: 1.5.1
+## SavedVariables: HammerAndDustDB
+## IconTexture: Interface\AddOns\HammerAndDust\Logo
+## AddonCompartmentFunc: HammerAndDust_OnCompartmentClick
+
+Init.lua
+Locales\enUS_Core.lua
+Locales\enUS_UI.lua
+Locales\enUS_DE.lua
+DB.lua
+Stats.lua
+Scan.lua
+DEData.lua
+Disenchant.lua
+Theme.lua
+Graph.lua
+DEPanel.lua
+UI.lua
+AHBar.lua
+Minimap.lua
+Tooltip.lua
+Merchant.lua
+Post.lua
+Slash.lua
