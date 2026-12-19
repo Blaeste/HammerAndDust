@@ -81,6 +81,10 @@ One packed string per item and per realm-faction: `day,min,median,avg,qty,auctio
 
 No chat or addon messages, no network access. Data is saved only in your own `SavedVariables`.
 
+## More addons from the same author
+
+- [Bag Rat](https://github.com/Blaeste/BagRat): bags, bank and inventory sorting, with quest items marked keep or toss.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Changes: [CHANGELOG.md](CHANGELOG.md).
