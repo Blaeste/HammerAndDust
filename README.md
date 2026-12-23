@@ -6,7 +6,7 @@
 
 <p align="center"><b>Vendor, auction house or disenchant?</b> A World of Warcraft addon that tells you in every tooltip which one pays more, shows the odds and value of every disenchant result, adds a one-click merchant window, and scans the whole auction house without freezing the game.</p>
 
-<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.5.1</p>
+<p align="center">WoW Forever (modern client, Interface 16001, level 60) · English &amp; French · v1.6.0</p>
 
 <p align="center"><a href="https://www.curseforge.com/wow/addons/hammer-and-dust-auction-scanner">Download on CurseForge</a></p>
 

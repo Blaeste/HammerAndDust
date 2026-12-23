@@ -215,7 +215,9 @@ end
 -- done[tt] = état { unit = prix unitaire, countDone = bool } : lignes déjà ajoutées pour ce contenu
 ------------------------------------------------------------------------
 local waiting = setmetatable({}, { __mode = "k" })     -- [tooltip] = { link, count, bound, late } : lignes masquées par la touche
-local function onCleared(tt) done[tt] = nil; waiting[tt] = nil end
+local pendingTip = setmetatable({}, { __mode = "k" })  -- [tooltip] = objet attendu (pas encore en cache)
+-- contenu effacé : l'objet attendu aussi, sinon son prix s'ajouterait à l'infobulle suivante (un sort, par ex.)
+local function onCleared(tt) done[tt] = nil; waiting[tt] = nil; pendingTip[tt] = nil end
 
 ------------------------------------------------------------------------
 -- Réglage tipKey : lignes visibles seulement en maintenant Maj, Ctrl ou Alt.
@@ -246,7 +248,6 @@ local function keyState(tt)
 end
 
 -- -> true si des lignes ont été ajoutées
-local pendingTip = setmetatable({}, { __mode = "k" })  -- [tooltip] = objet attendu (pas encore en cache)
 local function process(tt, link, count, bound)
     if not tt or done[tt] or SKIP[tt] then return false end
     if tt.IsForbidden and tt:IsForbidden() then return false end
@@ -257,6 +258,10 @@ local function process(tt, link, count, bound)
         link = l
     end
     if type(link) ~= "string" or not link:find("item:", 1, true) then return false end
+    if not hooked[tt] and tt.HookScript then
+        hooked[tt] = true
+        tt:HookScript("OnTooltipCleared", onCleared)
+    end
     -- 1.1.8 : objet pas encore en cache (Dungeon Journal, lien de chat) : on réessaie à sa réception
     if MP.DE and not MP.DE:ItemInfo(link) then
         pendingTip[tt] = { link = link, count = count, bound = bound, tries = 0 }
@@ -267,10 +272,6 @@ local function process(tt, link, count, bound)
     if st.ignoreGrey and MP.DE then
         local info = MP.DE:ItemInfo(link)
         if info and info.quality == 0 then return false end
-    end
-    if not hooked[tt] and tt.HookScript then
-        hooked[tt] = true
-        tt:HookScript("OnTooltipCleared", onCleared)
     end
     local hide, keyed = keyState(tt)
     if hide then

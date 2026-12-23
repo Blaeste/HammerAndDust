@@ -2,7 +2,7 @@
 ## Title: Hammer & Dust
 ## Notes: Fast full auction house scan, price history graphs and trends, disenchant value in tooltips.
 ## Notes-frFR: Scan complet et rapide de l'hôtel des ventes, historique des prix en courbes, tendances et valeur de désenchantement.
-## Version: 1.5.1
+## Version: 1.6.0
 ## SavedVariables: HammerAndDustDB
 ## IconTexture: Interface\AddOns\HammerAndDust\Logo
 ## AddonCompartmentFunc: HammerAndDust_OnCompartmentClick
