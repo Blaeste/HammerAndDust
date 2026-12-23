@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Tooltips: choose what Hammer & Dust shows. Options > In tooltips has one box each for the median, quantity on sale, 7-day trend, price age, stack total, the three values, the best choice and the warnings, plus two quick choices: Full, or Compact (price and best choice only). Nothing changes until you touch them.
+  Infobulles : choisis ce que Hammer & Dust affiche. Options > Dans les infobulles a une case pour la médiane, la quantité en vente, la tendance sur 7 jours, la fraîcheur du prix, le total de la pile, les trois valeurs, le meilleur choix et les avertissements, et deux choix rapides : Complet, ou Compact (prix et meilleur choix seulement). Rien ne change tant que tu n'y touches pas.
+- Tooltips: they can stay hidden until you hold Shift, Ctrl or Alt. The open tooltip updates when you press or release the key. With Shift, the material details show at the same time. The key does not apply inside the Hammer & Dust windows.
+  Infobulles : elles peuvent rester masquées tant que tu ne maintiens pas Maj, Ctrl ou Alt. L'infobulle ouverte se met à jour quand tu appuies ou relâches la touche. Avec Maj, le détail des matériaux s'affiche en même temps. La touche ne joue pas dans les fenêtres de Hammer & Dust.
+
 ## 1.5.1 — 2026-12-14
 - New look made of the auction house's own textures: tabs, column headers, panels, striped rows, buttons, fields, scroll bar and gold refresh button. The Hammer & Dust tab now looks like the game's Buy / Sell / Auctions tabs. The wooden band and the flat colours are gone.
   Nouvel habillage fait des textures de l'hôtel des ventes : onglets, en-têtes de colonnes, panneaux, lignes en bandes, boutons, champs, barre de défilement et bouton doré d'actualisation. L'onglet Hammer & Dust ressemble maintenant aux onglets Acheter / Vendre / Enchères du jeu. Le bandeau de bois et les aplats de couleur disparaissent.

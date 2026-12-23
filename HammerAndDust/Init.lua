@@ -293,6 +293,16 @@ MP.defaults = {
     tooltip = true,         -- ligne de prix dans les infobulles
     tooltipDE = true,       -- ligne de désenchantement dans les infobulles
     deDetailShift = true,   -- détail des matériaux en maintenant Maj
+    -- contenu des infobulles, case par case (sous « tooltip » : 5 premières ; sous « tooltipDE » : 3 dernières)
+    tipKey = "always",      -- quand afficher : "always" | "shift" | "ctrl" | "alt" (touche maintenue)
+    tipMedian = true,       -- médiane entre parenthèses
+    tipQty = true,          -- quantité en vente et nombre d'annonces
+    tipTrend = true,        -- tendance sur 7 jours
+    tipFresh = true,        -- fraîcheur du prix
+    tipStack = true,        -- total de la pile
+    tipCompare = true,      -- Marchand / HV / Désench.
+    tipBest = true,         -- ligne « Meilleur »
+    tipWarn = true,         -- avertissements
     maShort = 3,            -- moyenne mobile courte (jours)
     maLong = 14,            -- moyenne mobile longue (jours)
     keepDaily = 14,         -- jours gardés au détail, ensuite regroupés par semaine

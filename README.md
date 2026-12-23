@@ -20,7 +20,7 @@
 - **A tab of the auction house window**, next to Buy / Sell / Auctions, or a standalone window with `/hd`.
 - **Price list**: searchable, sortable list of every scanned item: min, median, quantity, auctions, trend, data age.
 - **Item card**: min / median / long moving average lines, volume bars, trend arrow, % change over 1 / 7 / 30 days.
-- **Tooltips**: `min (median)`, quantity on sale, trend and freshness, then Vendor / AH net / Disench. for your stack and the **Best** choice. Hold **Shift** for the disenchant materials.
+- **Tooltips**: `min (median)`, quantity on sale, trend and freshness, then Vendor / AH net / Disench. for your stack and the **Best** choice. Hold **Shift** for the disenchant materials. Show all of it, a compact version or only the lines you pick, always or only while holding a key.
 - **Disenchant value** from the vanilla tables (with the Forever rule for green weapons ilvl 21-30), refined by your own disenchants.
 - **Bags tab**: best choice and total for every item in your bags.
 - **Warnings** with configurable thresholds: old or missing prices, few listings, undercut, minimum gain over the vendor price.

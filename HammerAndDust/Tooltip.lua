@@ -48,6 +48,7 @@ end
 ------------------------------------------------------------------------
 -- ligne « x20 : total » (pile)
 local function addCount(tt, unit, count)
+    if not MP.settings.tipStack then return false end
     if not unit or type(count) ~= "number" or count <= 1 then return false end
     tt:AddLine(DIM .. "   x" .. count .. " : |r" .. MP.FormatMoney(unit * count, true), 1, 1, 1, false)
     return true
@@ -71,30 +72,33 @@ end
 local function priceLine(tt, link, count)
     local s = summaryFor(link)
     if not s then return nil, false end
+    local st = MP.settings
     -- 1.1.2 : lignes courtes (l'infobulle ne doit pas s'élargir)
     -- ligne 1 : Hammer & Dust : <min>  (<médiane>)
     local line1 = LABEL .. " : " .. MP.FormatMoney(s.min, true)
-    if s.med and s.med ~= s.min then
+    if st.tipMedian and s.med and s.med ~= s.min then
         line1 = line1 .. "  " .. DIM .. "(" .. MP.FormatMoney(s.med, true) .. DIM .. ")|r"
     end
     tt:AddLine(line1, 1, 1, 1, false)
     -- ligne 2 : 3.8k en vente, 52 annonces  ^+5.2 % 7 j  À jour
     local parts = {}
     -- 1.1.10 : « 0 annonce » = donnée d'un scan d'avant 1.1.2 (champ non compté) : on n'affiche que la quantité
-    if (s.sel or 0) > 0 then
+    if not st.tipQty then
+        -- case décochée
+    elseif (s.sel or 0) > 0 then
         parts[#parts + 1] = DIM .. string.format(L["%s en vente, %s annonces"],
             MP.FormatCount(s.qty or 0), MP.FormatCount(s.sel)) .. "|r"
     else
         parts[#parts + 1] = DIM .. string.format(L["%s en vente"], MP.FormatCount(s.qty or 0)) .. "|r"
     end
-    local chg = s.chg7
+    local chg = st.tipTrend and s.chg7
     if chg then
         local arrow = (s.trend == "up" and ARROW_UP) or (s.trend == "down" and ARROW_DOWN) or ""
         parts[#parts + 1] = arrow .. MP.FormatPct(chg) .. " " .. L["7 j"]
     end
-    local tag = freshTag(link, s.age)
+    local tag = st.tipFresh and freshTag(link, s.age) or ""
     if tag ~= "" then parts[#parts + 1] = tag end
-    tt:AddLine("   " .. table.concat(parts, "  "), 1, 1, 1, false)
+    if #parts > 0 then tt:AddLine("   " .. table.concat(parts, "  "), 1, 1, 1, false) end
     return s.min, addCount(tt, s.min, count)
 end
 
@@ -139,24 +143,29 @@ end
 local function choiceLines(tt, link, bound, count, hasHeader)
     local DE = MP.DE
     if not DE then return end
+    local st = MP.settings
     local cmp = DE:Compare(link, bound, count)
     local _, _, list, source, n = DE:GetValue(link)
+    local notes = st.tipWarn and DE:Notices(cmp) or {}
 
     if not cmp.ahNet and not cmp.de then
         -- seul le marchand est possible : pas de bloc ; on signale juste un DE sans prix
-        if cmp.disenchantable and cmp.deMissing then
+        if st.tipCompare and cmp.disenchantable and cmp.deMissing then
             tt:AddLine(LABEL .. " " .. L["Désench."] .. " : |cffff9933" .. L["prix manquant"] .. "|r", 1, 1, 1, false)
         end
         -- avertissements (ex. pas de prix HV), avec l'étiquette Hammer & Dust (pas de bloc au-dessus)
-        local notes = DE:Notices(cmp)
         for i = 1, #notes do
             tt:AddLine(LABEL .. " |cff" .. DE:FreshColor(notes[i][2]) .. notes[i][1] .. "|r", 1, 1, 1, false)
         end
         return
     end
 
-    -- 1.1.9 : sans ligne de prix HV au-dessus (objet lié...), on titre le bloc « Hammer & Dust »
-    if not hasHeader then tt:AddLine(LABEL, 1, 1, 1, false) end
+    -- 1.1.9 : sans ligne de prix HV au-dessus (objet lié...), on titre le bloc « Hammer & Dust »,
+    -- mais seulement quand une ligne suit (tout peut être décoché)
+    local function title()
+        if not hasHeader then tt:AddLine(LABEL, 1, 1, 1, false) end
+        hasHeader = true
+    end
     -- ligne 1 : Marchand X   HV X   Désench. ~X (gagnant en vert vif, autres en gris)
     local parts = {}
     local function part(key, value, prefix, suffix)
@@ -172,33 +181,69 @@ local function choiceLines(tt, link, bound, count, hasHeader)
     elseif cmp.disenchantable and cmp.deMissing then
         parts[#parts + 1] = LABEL_DIM .. L["Désench."] .. "|r |cffff9933" .. L["prix manquant"] .. "|r"
     end
-    tt:AddLine("  " .. table.concat(parts, "   "), 1, 1, 1, false)
+    if st.tipCompare and #parts > 0 then
+        title()
+        tt:AddLine("  " .. table.concat(parts, "   "), 1, 1, 1, false)
+    end
 
     -- ligne 2 : Meilleur : [icône] Vendre à l'HV  (+35s)
-    local c = cmp.best and DE.CHOICE[cmp.best]
+    local c = st.tipBest and cmp.best and DE.CHOICE[cmp.best]
     if c then
         local head = (cmp.count and cmp.count > 1) and string.format(L["Meilleur (x%d) :"], cmp.count) or L["Meilleur :"]
         local line = "  " .. LABEL_DIM .. head .. "|r |T" .. c.icon .. ":14:14|t " .. WIN .. L[c.verb] .. "|r"
         if cmp.gain and cmp.gain > 0 then
             line = line .. "  " .. DIM .. "(+" .. DE:PlainMoney(cmp.gain, true) .. ")|r"
         end
+        title()
         tt:AddLine(line, 1, 1, 1, false)
     end
 
     -- lignes suivantes : avertissements (pas de données, vieux, undercut, peu de ventes)
-    local notes = DE:Notices(cmp)
     for i = 1, #notes do
+        title()
         tt:AddLine("  |cff" .. DE:FreshColor(notes[i][2]) .. notes[i][1] .. "|r", 1, 1, 1, false)
     end
 
-    if list and MP.settings.deDetailShift and IsShiftKeyDown() then matLines(tt, list) end
+    if list and st.deDetailShift and IsShiftKeyDown() then
+        title()
+        matLines(tt, list)
+    end
 end
 
 ------------------------------------------------------------------------
 -- Point d'entrée commun
 -- done[tt] = état { unit = prix unitaire, countDone = bool } : lignes déjà ajoutées pour ce contenu
 ------------------------------------------------------------------------
-local function onCleared(tt) done[tt] = nil end
+local waiting = setmetatable({}, { __mode = "k" })     -- [tooltip] = { link, count, bound, late } : lignes masquées par la touche
+local function onCleared(tt) done[tt] = nil; waiting[tt] = nil end
+
+------------------------------------------------------------------------
+-- Réglage tipKey : lignes visibles seulement en maintenant Maj, Ctrl ou Alt.
+-- Avec Maj, le détail des matériaux (deDetailShift) vient donc en même temps que le reste.
+------------------------------------------------------------------------
+local KEYS = {
+    shift = function() return IsShiftKeyDown() end,
+    ctrl = function() return IsControlKeyDown() end,
+    alt = function() return IsAltKeyDown() end,
+}
+
+-- nos propres fenêtres (Sacs, Prix, marchand) sont là pour ces chiffres : la touche n'y joue pas
+local OWN = { "HammerAndDustFrame", "HammerAndDustMerchantFrame", "HammerAndDustMerchantDE" }
+local function inOwnWindow(tt)
+    local f = tt.GetOwner and tt:GetOwner()
+    while f and f.GetParent and not (f.IsForbidden and f:IsForbidden()) do
+        for i = 1, #OWN do if f == _G[OWN[i]] then return true end end
+        f = f:GetParent()
+    end
+    return false
+end
+
+-- -> lignes à masquer ?, touche demandée ?
+local function keyState(tt)
+    local down = KEYS[MP.settings.tipKey]
+    if not down or inOwnWindow(tt) then return false, false end
+    return not down(), true
+end
 
 -- -> true si des lignes ont été ajoutées
 local pendingTip = setmetatable({}, { __mode = "k" })  -- [tooltip] = objet attendu (pas encore en cache)
@@ -223,12 +268,18 @@ local function process(tt, link, count, bound)
         local info = MP.DE:ItemInfo(link)
         if info and info.quality == 0 then return false end
     end
-    local state = { countDone = false }
-    done[tt] = state
     if not hooked[tt] and tt.HookScript then
         hooked[tt] = true
         tt:HookScript("OnTooltipCleared", onCleared)
     end
+    local hide, keyed = keyState(tt)
+    if hide then
+        waiting[tt] = { link = link, count = count, bound = bound }
+        return false
+    end
+    waiting[tt] = nil
+    local state = { countDone = false, keyed = keyed }
+    done[tt] = state
     local n0 = tt.NumLines and tt:NumLines() or 0
     if st.tooltip then state.unit, state.countDone = priceLine(tt, link, count) end
     local n1 = tt.NumLines and tt:NumLines() or 0
@@ -392,6 +443,11 @@ local function hookSetter(tt, method, getCount, getLink, getBound)
             end
             return
         end
+        -- masquée par la touche, processor déjà passé : on retient la pile qu'il ne pouvait pas connaître
+        if waiting[self] then
+            waiting[self].late = count
+            return
+        end
         local link = getLink and getLink(...)
         local bound = getBound and getBound(...)
         local stripped = stripSellPrice(self)
@@ -461,8 +517,54 @@ local function onItemInfo(_, itemID)
     end
 end
 
+-- touche relâchée : le jeu ne sait pas retirer une ligne, on lui redemande donc la même infobulle.
+-- Un seul contenu ordinaire : on rejoue son setter (chemin sûr du jeu, nos accroches repassent) ; sinon sa
+-- reconstruction. Refus ou client sans ces fonctions : nos lignes restent jusqu'au prochain survol.
+-- Une ligne écrite à la main par un autre addon après le setter se perd ici, comme quand le jeu reconstruit lui-même.
+local function rebuild(tt)
+    local list = tt.infoList
+    local info = type(list) == "table" and list[1]
+    if not info or info.append then return end      -- append : infobulle commencée à la main, tout serait effacé
+    local get, args = info.getterName, info.getterArgs
+    local set = type(get) == "string" and tt[(get:gsub("^Get", "Set"))]
+    local custom = info.excludeLines or info.linePreCall or info.linePostCall or info.tooltipPostCall
+        or info.rebuildPreCall or info.rebuildPostCall or info.backdropStyle
+    -- infobulle de lien du chat : redonner le même lien à son setter la ferme
+    if #list == 1 and set and args and not custom and tt ~= ItemRefTooltip then
+        set(tt, unpack(args, 1, args.n))
+    elseif tt.RebuildFromTooltipInfo then
+        tt:RebuildFromTooltipInfo()
+    end
+end
+
+local function onModifier()
+    local down = KEYS[MP.settings.tipKey]
+    if not down then return end
+    local tips = {}
+    if down() then
+        for tt in pairs(waiting) do tips[#tips + 1] = tt end
+        for _, tt in ipairs(tips) do
+            local p = waiting[tt]
+            local _, cur
+            if tt.GetItem then _, cur = tt:GetItem() end
+            if tt:IsShown() and not isSecret(cur) and (not cur or MP.ItemIDFromLink(cur) == MP.ItemIDFromLink(p.link)) then
+                local added = process(tt, p.link, p.count, p.bound)
+                local state = done[tt]
+                if state and not state.countDone and addCount(tt, state.unit, p.late) then
+                    state.countDone, added = true, true
+                end
+                if added then tt:Show() end
+            end
+        end
+    else
+        for tt, state in pairs(done) do if state.keyed and tt:IsShown() then tips[#tips + 1] = tt end end
+        for _, tt in ipairs(tips) do pcall(rebuild, tt) end
+    end
+end
+
 MP:On("READY", function()
     MP:RegisterEvent("GET_ITEM_INFO_RECEIVED", onItemInfo)
+    MP:RegisterEvent("MODIFIER_STATE_CHANGED", onModifier)
     if ShoppingTooltip1 then SKIP[ShoppingTooltip1] = true end
     if ShoppingTooltip2 then SKIP[ShoppingTooltip2] = true end
 

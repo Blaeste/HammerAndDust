@@ -322,7 +322,7 @@ local function addValues(e)
     local DE, cmp = MP.DE, e.cmp
     local st = MP.settings or {}
     local r, g, b = C.mut[1], C.mut[2], C.mut[3]
-    if st.tooltipDE and (cmp.ahNet or cmp.de) then
+    if st.tooltipDE and st.tipCompare and (cmp.ahNet or cmp.de) then
         -- Tooltip.lua vient d'écrire les trois valeurs et les avertissements : il ne manque que les dates
         local parts = {}
         if cmp.ahNet then parts[#parts + 1] = L["HV"] .. " : " .. freshColored(cmp.ahLevel, cmp.ahAge) end
@@ -344,11 +344,11 @@ local function addValues(e)
         else
             line("de", cmp.deMissing and (ORANGE .. L["prix manquant"] .. "|r") or L["non désenchantable"])
         end
-        if not st.tooltipDE then
-            local notes = DE:Notices(cmp)
-            for i = 1, #notes do
-                GameTooltip:AddLine("|cff" .. DE:FreshColor(notes[i][2]) .. notes[i][1] .. "|r")
-            end
+    end
+    if not (st.tooltipDE and st.tipWarn) then
+        local notes = DE:Notices(cmp)
+        for i = 1, #notes do
+            GameTooltip:AddLine("|cff" .. DE:FreshColor(notes[i][2]) .. notes[i][1] .. "|r")
         end
     end
     if cmp.smallGap then GameTooltip:AddLine(L["Écart trop faible : le marchand, c'est immédiat."], r, g, b) end

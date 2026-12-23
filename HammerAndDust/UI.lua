@@ -740,67 +740,126 @@ function UI:LayoutCard()
     g:SetPoint("BOTTOMRIGHT", ax, "TOPRIGHT", 0, 2)
 end
 
--- onglet Options : à gauche les cases, à droite les seuils, la langue et les données
+-- choix rapide du contenu des infobulles : Complet = tout, Compact = prix et meilleur choix
+local TIP_KEYS = { "tooltip", "tipMedian", "tipQty", "tipTrend", "tipFresh", "tipStack",
+    "tooltipDE", "tipCompare", "tipBest", "tipWarn" }
+local TIP_COMPACT = { tooltip = true, tooltipDE = true, tipBest = true }
+local function tipPreset()
+    local full, compact = true, true
+    for _, k in ipairs(TIP_KEYS) do
+        local on = MP.settings[k] and true or false
+        if not on then full = false end
+        if on ~= (TIP_COMPACT[k] or false) then compact = false end
+    end
+    return full and "full" or compact and "compact" or nil
+end
+
+-- onglet Options : à gauche l'HV et les infobulles, à droite les seuils, la langue, les données et le reste
 BuildOptions = function(self, p)
-    local SECTIONS = {
-        { L["À l'hôtel des ventes"], {
-            { "dockInAH", L["Ajouter l'onglet Hammer & Dust"] },
-            { "autoScan", L["Lancer un scan complet à l'ouverture"] },
-            { "ahOpenBags", L["Ouvrir directement sur mes sacs"] },
-        } },
-        { L["Dans les infobulles"], {
-            { "tooltip", L["Prix des objets"] },
-            { "tooltipDE", L["Valeur de désenchantement"] },
-            { "deDetailShift", L["Détail des matériaux en maintenant Maj"] },
-            { "warnNoData", L["Prévenir quand un objet n'a aucun prix"] },
-            { "hideSellPrice", L["Masquer la ligne \"Prix de vente\" du jeu"] },
-            { "shortTradeTimer", L["Raccourcir le texte d'échange de groupe (bleu)"] },
-        } },
-        { L["Ailleurs"], {
-            { "minimap", L["Bouton autour de la minicarte"] },
-            { "merchantWindow", L["Conseils chez le marchand"] },
-            { "ignoreGrey", L["Ignorer les objets gris"] },
-            { "animations", L["Animations"] },
-        } },
-    }
+    self.checks = {}
+    self.tipParents = {}                       -- [clé] = case dont elle dépend : grisée si celle-ci est décochée
+    local function check(parent, key, text)
+        local c = Kit.Check(parent, text)
+        c:SetScript("OnClick", function(s)
+            local on = s:GetChecked() and true or false
+            if key == "minimap" then
+                MP.settings.minimap = MP.settings.minimap or {}
+                MP.settings.minimap.hide = not on
+                if MP.Minimap and MP.Minimap.Update then MP.Minimap:Update() end
+            else
+                MP.settings[key] = on
+                if key == "animations" then Kit.SetQuiet(scan.running) end
+                if key == "dockInAH" and MP.AHBar and MP.AHBar.ApplySetting then MP.AHBar:ApplySetting() end
+                UI:UpdateTipOptions()
+            end
+        end)
+        self.checks[key] = c
+        return c
+    end
+
     local lp = CreateFrame("Frame", nil, p)
     lp:SetPoint("TOPLEFT")
     lp:SetPoint("BOTTOMRIGHT", p, "BOTTOM", -3, 0)
     Kit.Panel(lp, nil, "sell-left")
-    self.checks = {}
-    local order = {}
-    for _, sec in ipairs(SECTIONS) do
+    local order = {}                           -- { titre } ou { ligne = case(s) ou texte }, de haut en bas
+    local function heading(text)
         local head = Kit.Title(lp, 12)
-        head:SetText(sec[1])
+        head:SetText(text)
         local rule = Kit.Rule(lp)
         rule:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2)
         rule:SetPoint("RIGHT", lp, "RIGHT", -14, 0)
         order[#order + 1] = { head = head }
-        for _, o in ipairs(sec[2]) do
-            local key = o[1]
-            local c = Kit.Check(lp, o[2])
-            c:SetScript("OnClick", function(s)
-                local on = s:GetChecked() and true or false
-                if key == "minimap" then
-                    MP.settings.minimap = MP.settings.minimap or {}
-                    MP.settings.minimap.hide = not on
-                    if MP.Minimap and MP.Minimap.Update then MP.Minimap:Update() end
-                else
-                    MP.settings[key] = on
-                    if key == "animations" then Kit.SetQuiet(scan.running) end
-                    if key == "dockInAH" and MP.AHBar and MP.AHBar.ApplySetting then MP.AHBar:ApplySetting() end
-                end
+    end
+    local function row(key, text)
+        order[#order + 1] = { x = 14, check(lp, key, text) }
+    end
+    -- cases sous une autre, par deux
+    local function sub(parentKey, k1, t1, k2, t2)
+        local r = { x = 34, check(lp, k1, t1), k2 and check(lp, k2, t2) }
+        self.tipParents[k1] = parentKey
+        if k2 then self.tipParents[k2] = parentKey end
+        order[#order + 1] = r
+    end
+    -- « texte   choix  choix  choix »
+    local function choice(text, list, onClick)
+        local lab = Kit.Title(lp, 10)
+        lab:SetText(text)
+        local buttons, prev = {}, nil
+        for _, o in ipairs(list) do
+            local b = Kit.Link(lp, o[2], 18)
+            if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", lab, "RIGHT", 6, 0) end
+            local code = o[1]
+            b:SetScript("OnClick", function() onClick(code); UI:UpdateOptions() end)
+            buttons[code] = b
+            prev = b
+        end
+        order[#order + 1] = { x = 14, label = lab }
+        return buttons
+    end
+
+    heading(L["À l'hôtel des ventes"])
+    row("dockInAH", L["Ajouter l'onglet Hammer & Dust"])
+    row("autoScan", L["Lancer un scan complet à l'ouverture"])
+    row("ahOpenBags", L["Ouvrir directement sur mes sacs"])
+
+    heading(L["Dans les infobulles"])
+    self.keyButtons = choice(L["Afficher :"], {
+        { "always", L["Toujours"] }, { "shift", L["Maj"] }, { "ctrl", "Ctrl" }, { "alt", "Alt" },
+    }, function(code) MP.settings.tipKey = code end)
+    for code, b in pairs(self.keyButtons) do
+        if code ~= "always" then
+            b:HookScript("OnEnter", function(s)
+                SimpleTip(s, L["Seulement en maintenant cette touche"],
+                    code == "shift" and L["Maj montre aussi le détail des matériaux, si sa case est cochée."] or nil)
             end)
-            self.checks[key] = c
-            order[#order + 1] = { check = c }
+            b:HookScript("OnLeave", GameTooltip_Hide)
         end
     end
+    self.presetButtons = choice(L["Contenu :"], {
+        { "full", L["Complet"] }, { "compact", L["Compact"] },
+    }, function(code)
+        for _, k in ipairs(TIP_KEYS) do MP.settings[k] = code == "full" or TIP_COMPACT[k] or false end
+    end)
+    row("tooltip", L["Prix des objets"])
+    sub("tooltip", "tipMedian", L["Médiane"], "tipQty", L["Quantité en vente"])
+    sub("tooltip", "tipTrend", L["Tendance sur 7 jours"], "tipFresh", L["Fraîcheur du prix"])
+    sub("tooltip", "tipStack", L["Total de la pile"])
+    row("tooltipDE", L["Marchand, HV ou désenchantement"])
+    sub("tooltipDE", "tipBest", L["Meilleur choix"], "tipCompare", L["Les trois valeurs"])
+    sub("tooltipDE", "tipWarn", L["Avertissements"], "deDetailShift", L["Matériaux avec Maj"])
+    row("warnNoData", L["Prévenir quand un objet n'a aucun prix"])
+    row("hideSellPrice", L["Masquer la ligne \"Prix de vente\" du jeu"])
+    row("shortTradeTimer", L["Raccourcir le texte d'échange de groupe (bleu)"])
+
     -- l'écart se serre si la fenêtre est basse (amarrée dans l'HV)
+    local rows = #order - 2
     local function layoutChecks(h)
-        h = (tonumber(h) or 410) - 24
-        local step = math.max(17, math.min(22, math.floor((h - 3 * 22 - 2 * 8) / 13)))
-        local gap = math.max(6, math.min(16, math.floor((h - 3 * 22 - 13 * step) / 2)))
-        local y, first = -12, true
+        h = (tonumber(h) or 410) - 20
+        local step = math.max(17, math.min(22, math.floor((h - 2 * 22 - 6) / rows)))
+        local gap = math.max(6, math.min(16, h - 2 * 22 - rows * step))
+        local half = math.floor(((lp:GetWidth() or 0) - 34) / 2)
+        if half < 100 then half = 170 end
+        local y, first = -10, true
         for _, o in ipairs(order) do
             if o.head then
                 if not first then y = y - gap end
@@ -808,7 +867,10 @@ BuildOptions = function(self, p)
                 o.head:SetPoint("TOPLEFT", 14, y)
                 y = y - 22
             else
-                o.check:SetPoint("TOPLEFT", 14, y - math.floor((step - 17) / 2))
+                local cy = y - math.floor((step - 17) / 2)
+                if o.label then o.label:SetPoint("TOPLEFT", o.x, cy - 3) end
+                if o[1] then o[1]:SetPoint("TOPLEFT", o.x, cy) end
+                if o[2] then o[2]:SetPoint("TOPLEFT", o.x + half, cy) end
                 y = y - step
             end
         end
@@ -905,6 +967,16 @@ BuildOptions = function(self, p)
     reset:FitWidth(34)
     reset:SetPoint("TOPLEFT", 0, -250)
     reset:SetScript("OnClick", function() UI:ConfirmReset() end)
+
+    header(L["Ailleurs"], -290)
+    for i, o in ipairs({
+        { "minimap", L["Bouton autour de la minicarte"] },
+        { "merchantWindow", L["Conseils chez le marchand"] },
+        { "ignoreGrey", L["Ignorer les objets gris"] },
+        { "animations", L["Animations"] },
+    }) do
+        check(r, o[1], o[2]):SetPoint("TOPLEFT", 0, -312 - (i - 1) * 19)
+    end
     local ver = Kit.Text(r, 10, C.mut[1], C.mut[2], C.mut[3])
     ver:SetPoint("BOTTOMRIGHT", 0, 4)
     ver:SetText("Hammer & Dust " .. tostring(MP.version or ""))
@@ -1559,6 +1631,21 @@ end
 ---------------------------------------------------------------------------
 -- Onglet Options
 ---------------------------------------------------------------------------
+-- touche, choix rapide et cases dépendantes
+function UI:UpdateTipOptions()
+    if not self.checks then return end
+    local s = MP.settings
+    local key = self.keyButtons[s.tipKey] and s.tipKey or "always"
+    for code, b in pairs(self.keyButtons) do Kit.SetActive(b, code == key) end
+    local preset = tipPreset()
+    for code, b in pairs(self.presetButtons) do Kit.SetActive(b, code == preset) end
+    for k, parent in pairs(self.tipParents) do
+        local on = s[parent] and true or false
+        self.checks[k]:SetEnabled(on)
+        self.checks[k]:SetAlpha(on and 1 or 0.4)
+    end
+end
+
 function UI:UpdateOptions()
     if not self.checks then return end
     local s = MP.settings
@@ -1569,6 +1656,7 @@ function UI:UpdateOptions()
             c:SetChecked(s[key] and true or false)
         end
     end
+    self:UpdateTipOptions()
     for key, box in pairs(self.numBoxes or {}) do
         if not box:HasFocus() then box:SetText(tostring(math.floor((tonumber(s[key]) or 0) / box.unit))) end
     end
